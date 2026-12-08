@@ -1,0 +1,1358 @@
+{
+  "info": {
+    "name": "FinanTrack · Pruebas de la API",
+    "description": "Colección para probar el backend de FinanTrack. Ejecuta las peticiones EN ORDEN (o usa el Runner). Requiere el servidor encendido: python manage.py runserver.\n\nCarpetas: 0 y 1 = Avance 1 · 2 y 3 = Avance 2 · 4 = Proyecto final.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://127.0.0.1:8000"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "refresh",
+      "value": ""
+    },
+    {
+      "key": "token_maria",
+      "value": ""
+    },
+    {
+      "key": "usuario_nuevo",
+      "value": ""
+    },
+    {
+      "key": "gasto_id",
+      "value": ""
+    },
+    {
+      "key": "presupuesto_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 · Autenticación (Avance 1 y 2)",
+      "item": [
+        {
+          "name": "01 · Registro de usuario (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/registro/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "registro",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usuario_nuevo}}\",\n  \"password\": \"Maria123\",\n  \"email\": \"maria@correo.com\",\n  \"first_name\": \"María\",\n  \"last_name\": \"López\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Usuario nuevo cada vez, para poder repetir la prueba sin errores",
+                  "pm.collectionVariables.set('usuario_nuevo', 'maria' + Date.now());"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 201 · usuario creado\", function () { pm.response.to.have.status(201); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Mensaje de éxito\", function () { pm.expect(j.mensaje).to.include(\"creado\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "02 · Registro con usuario repetido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/registro/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "registro",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usuario_nuevo}}\",\n  \"password\": \"Maria123\",\n  \"email\": \"maria@correo.com\",\n  \"first_name\": \"María\",\n  \"last_name\": \"López\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 400 · usuario repetido\", function () { pm.response.to.have.status(400); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Mensaje en español\", function () { pm.expect(JSON.stringify(j)).to.include(\"Ya existe un usuario\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "03 · Inicio de sesión demo (200)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/token/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "token",
+                ""
+              ]
+            },
+            "description": "Guarda el token en la variable {{token}}. Si una prueba empieza a dar 401, vuelve a ejecutar esta petición (el token dura 30 minutos).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"demo\",\n  \"password\": \"Demo12345\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200 · trae access y refresh\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Trae access y refresh\", function () { pm.expect(j).to.have.property(\"access\"); pm.expect(j).to.have.property(\"refresh\"); });",
+                  "// Guarda el token para usarlo automáticamente en las demás peticiones",
+                  "pm.collectionVariables.set('token', j.access);",
+                  "pm.collectionVariables.set('refresh', j.refresh);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "04 · Inicio de sesión del usuario nuevo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/token/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "token",
+                ""
+              ]
+            },
+            "description": "Guarda el token del usuario nuevo en {{token_maria}} (se usa en la prueba de aislamiento).",
+            "auth": {
+              "type": "noauth"
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{usuario_nuevo}}\",\n  \"password\": \"Maria123\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('token_maria', j.access);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "05 · Perfil del usuario (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/perfil/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "perfil",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Perfil del usuario demo\", function () { pm.expect(j.username).to.eql(\"demo\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "06 · Acceso sin token (401)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 401 · sin token no hay acceso\", function () { pm.response.to.have.status(401); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "1 · Avance 1 — Consultas (GET) y CORS",
+      "item": [
+        {
+          "name": "07 · Gastos con token (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Lista con categoria_nombre y etiquetas_detalle\", function () { pm.expect(j.length).to.be.above(0); pm.expect(j[0]).to.have.property(\"categoria_nombre\"); pm.expect(j[0]).to.have.property(\"etiquetas_detalle\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "08 · Filtros combinados: texto y monto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/?search=renta&monto_min=6000",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "search",
+                  "value": "renta"
+                },
+                {
+                  "key": "monto_min",
+                  "value": "6000"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Solo rentas de 6000 o más\", function () { pm.expect(j.length).to.be.above(0); pm.expect(j.every(g => g.descripcion.toLowerCase().includes(\"renta\") && Number(g.monto) >= 6000)).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "09 · Catálogo de categorías de gasto (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/categorias/?tipo=GASTO",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "categorias",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "tipo",
+                  "value": "GASTO"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Solo categorías de gasto\", function () { pm.expect(j.length).to.be.above(0); pm.expect(j.every(c => c.tipo === \"GASTO\")).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "10 · Filtro mal escrito (400)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/?monto_max=abc",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "monto_max",
+                  "value": "abc"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 400 · filtro inválido\", function () { pm.response.to.have.status(400); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Mensaje claro\", function () { pm.expect(JSON.stringify(j)).to.include(\"Debe ser un número\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "11 · Verificación de CORS",
+          "request": {
+            "method": "OPTIONS",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://localhost:5173"
+              },
+              {
+                "key": "Access-Control-Request-Method",
+                "value": "GET"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ]
+            },
+            "description": "En la pestaña Headers de la respuesta debe aparecer Access-Control-Allow-Origin: http://localhost:5173",
+            "auth": {
+              "type": "noauth"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "pm.test(\"Permite el origen del frontend (Vite)\", function () { pm.expect(pm.response.headers.get(\"Access-Control-Allow-Origin\")).to.eql(\"http://localhost:5173\"); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 · Avance 2 — Reglas de negocio y CRUD",
+      "item": [
+        {
+          "name": "12 · Aislamiento entre usuarios (404)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/1/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                "1",
+                ""
+              ]
+            },
+            "description": "Usa el token del usuario nuevo. El gasto 1 pertenece al usuario demo, así que para él no existe.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token_maria}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 404 · el gasto es de otro usuario\", function () { pm.response.to.have.status(404); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "13 · Crear un gasto (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ]
+            },
+            "description": "Guarda el id del gasto en {{gasto_id}} para las pruebas siguientes.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Tacos de prueba\",\n  \"monto\": \"185.50\",\n  \"fecha\": \"2026-12-02\",\n  \"tipo\": \"GASTO\",\n  \"categoria\": 1,\n  \"etiquetas\": [\n    2\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 201 · gasto creado\", function () { pm.response.to.have.status(201); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Trae las relaciones y el aviso de presupuesto\", function () { pm.expect(j.categoria_nombre).to.eql(\"Alimentación\"); pm.expect(j.etiquetas_detalle).to.include(\"Hormiga\"); pm.expect(j).to.have.property(\"aviso_presupuesto\"); });",
+                  "pm.collectionVariables.set('gasto_id', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "14 · Monto inválido (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Tacos de prueba\",\n  \"monto\": \"0\",\n  \"fecha\": \"2026-12-02\",\n  \"tipo\": \"GASTO\",\n  \"categoria\": 1,\n  \"etiquetas\": [\n    2\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 400 · monto en cero\", function () { pm.response.to.have.status(400); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Mensaje de monto\", function () { pm.expect(JSON.stringify(j)).to.include(\"El monto debe ser mayor a cero\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "15 · Categoría de tipo incorrecto (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ]
+            },
+            "description": "La categoría 9 es \"Sueldo\", de tipo ingreso.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"descripcion\": \"Tacos de prueba\",\n  \"monto\": \"185.50\",\n  \"fecha\": \"2026-12-02\",\n  \"tipo\": \"GASTO\",\n  \"categoria\": 9,\n  \"etiquetas\": [\n    2\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 400 · categoría de ingreso en un gasto\", function () { pm.response.to.have.status(400); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Mensaje de tipo\", function () { pm.expect(JSON.stringify(j)).to.include(\"tipo gasto\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "16 · Editar un gasto (200)",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/{{gasto_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                "{{gasto_id}}",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"monto\": \"200.00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200 · gasto actualizado\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Monto actualizado\", function () { pm.expect(j.monto).to.eql(\"200.00\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "17 · Eliminar un gasto (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/{{gasto_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                "{{gasto_id}}",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 204 · sin contenido\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "18 · Presupuesto duplicado (400)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/presupuestos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "presupuestos",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"anio\": 2026,\n  \"mes\": 12,\n  \"limite\": \"9000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 400 · ya existe ese mes\", function () { pm.response.to.have.status(400); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Mensaje de duplicado\", function () { pm.expect(JSON.stringify(j)).to.include(\"Ya existe un presupuesto\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "19 · Crear un presupuesto (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/presupuestos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "presupuestos",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"anio\": 2027,\n  \"mes\": 1,\n  \"limite\": \"12000\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 201 · presupuesto creado\", function () { pm.response.to.have.status(201); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Trae los campos calculados\", function () { [\"gastado\", \"restante\", \"porcentaje\", \"excedido\"].forEach(c => pm.expect(j).to.have.property(c)); });",
+                  "pm.collectionVariables.set('presupuesto_id', j.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "20 · Eliminar el presupuesto de prueba (204)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/presupuestos/{{presupuesto_id}}/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "presupuestos",
+                "{{presupuesto_id}}",
+                ""
+              ]
+            },
+            "description": "Limpieza: borra el presupuesto de enero de 2027 creado en la petición anterior.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 204\", function () { pm.response.to.have.status(204); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 · Avance 2 — Pagos fijos y filtros avanzados",
+      "item": [
+        {
+          "name": "21 · Generar pagos fijos (201)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/generar-fijos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                "generar-fijos",
+                ""
+              ]
+            },
+            "description": "La primera vez responde 201 con los pagos creados. Si ya los habías generado responde 200.",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"anio\": 2026,\n  \"mes\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const j = pm.response.json();",
+                  "pm.test(\"Código 201 (o 200 si ya estaban generados)\", function () { pm.expect([200, 201]).to.include(pm.response.code); });",
+                  "pm.test(\"Trae el mensaje\", function () { pm.expect(j.mensaje).to.include(\"pago(s) fijo(s)\"); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "22 · Repetir la operación (200, sin duplicar)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/generar-fijos/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                "generar-fijos",
+                ""
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"anio\": 2026,\n  \"mes\": 12\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200 · no duplica\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"No crea pagos nuevos\", function () { pm.expect(j.creados).to.eql(0); pm.expect(j.omitidos).to.be.above(0); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "23 · Filtros por mes, año y tipo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/?mes=11&anio=2026&tipo=PAGO_FIJO",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "mes",
+                  "value": "11"
+                },
+                {
+                  "key": "anio",
+                  "value": "2026"
+                },
+                {
+                  "key": "tipo",
+                  "value": "PAGO_FIJO"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Pagos fijos de noviembre de 2026\", function () { pm.expect(j.length).to.be.above(0); pm.expect(j.every(g => g.tipo === \"PAGO_FIJO\" && g.fecha.startsWith(\"2026-11\"))).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "24 · Filtro por etiqueta (ManyToMany)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/gastos/?etiqueta=2",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "gastos",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "etiqueta",
+                  "value": "2"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Todos tienen la etiqueta Hormiga\", function () { pm.expect(j.length).to.be.above(0); pm.expect(j.every(g => g.etiquetas_detalle.includes(\"Hormiga\"))).to.be.true; });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "4 · Proyecto final — Dashboard y reportes",
+      "item": [
+        {
+          "name": "25 · Dashboard (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/dashboard/?anio=2026&mes=11",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dashboard",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "anio",
+                  "value": "2026"
+                },
+                {
+                  "key": "mes",
+                  "value": "11"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Trae el resumen\", function () { [\"saldo_disponible\", \"ingresos_mes\", \"gastos_mes\", \"balance_mes\", \"presupuesto\", \"ultimos_movimientos\"].forEach(c => pm.expect(j).to.have.property(c)); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "26 · Reporte mensual (200)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/reportes/mensual/?anio=2026&mes=11",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "reportes",
+                "mensual",
+                ""
+              ],
+              "query": [
+                {
+                  "key": "anio",
+                  "value": "2026"
+                },
+                {
+                  "key": "mes",
+                  "value": "11"
+                }
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Código 200\", function () { pm.response.to.have.status(200); });",
+                  "const j = pm.response.json();",
+                  "pm.test(\"Trae el desglose y el comparativo de 6 meses\", function () { pm.expect(j.gastos_por_categoria.length).to.be.above(0); pm.expect(j.historial.length).to.eql(6); });"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
